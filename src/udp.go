@@ -12,7 +12,7 @@ import (
 )
 
 // Servidor UDP con Go routines
-func StartServer(address string) {
+func StartServer(address, key string) {
 	// Iniciar servidor UDP
 	conn, err := net.ListenPacket("udp", address)
 	if err != nil {
@@ -58,12 +58,17 @@ func StartServer(address string) {
 			clientAddr = addr
 			mu.Unlock()
 
-			message := strings.TrimSpace(string(buffer[:n]))
-			fmt.Printf("\nCliente: %s\n", message)
+			// Descifrar el mensaje
+			fmt.Printf("\nMensaje cifrado: %s", buffer[:n])
+			decoded := XORCipher(buffer[:n], key)
+			message := strings.TrimSpace(string(decoded))
+			fmt.Printf("\nCliente: %s", message)
 			fmt.Print("Servidor: ")
 
-			// Respuesta automatica
-			_, err = conn.WriteTo([]byte("Mensaje recibido"), clientAddr)
+			// Respuesta automatica 
+			response := XORCipher([]byte("Mensaje Recibido"), key)
+			fmt.Printf("\nMensaje cifrado: %s", response)
+			_, err = conn.WriteTo(response, clientAddr)
 			if err != nil {
 				fmt.Println("Error al enviar datos: ", err)
 				continue
@@ -102,7 +107,10 @@ func StartServer(address string) {
 			continue
 		}
 
-		_, err = conn.WriteTo([]byte(text), addr)
+		// Cifrar el mensaje
+		encrypted := XORCipher([]byte(text), key)
+		fmt.Printf("\nMensaje cifrado: %s", encrypted)
+		_, err = conn.WriteTo(encrypted, addr)
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
 			continue
@@ -129,7 +137,7 @@ func StartServer(address string) {
 	}*/
 }
 
-func StartClient(address string){
+func StartClient(address, key string){
 	// Conectarse al servidor UDP
 	conn, err := net.Dial("udp", address)
 	if err != nil {
@@ -170,7 +178,10 @@ func StartClient(address string){
 				}
 			}
 
-			message := strings.TrimSpace(string(buffer[:n]))
+			// Descifrar el mensaje
+			fmt.Printf("\nMensaje cifrado: %s", buffer[:n])
+			decoded := XORCipher(buffer[:n], key)
+			message := strings.TrimSpace(string(decoded))
 			fmt.Printf("\nServidor: %s\n", message)
 			fmt.Print("Cliente: ")
 		}
@@ -198,7 +209,10 @@ func StartClient(address string){
 			continue
 		}
 
-		_, err = conn.Write([]byte(text))
+		// Cifrar el mensaje
+		encrypted := XORCipher([]byte(text), key)
+		fmt.Printf("\nMensaje cifrado: %s", encrypted)
+		_, err = conn.Write(encrypted)
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
 			continue

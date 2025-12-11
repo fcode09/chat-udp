@@ -27,9 +27,9 @@ func main() {
 
 	switch config.Mode {
 	case "server":
-		StartServer(fmt.Sprintf(":%d", config.Port))
+		StartServer(fmt.Sprintf(":%d", config.Port), config.Key)
 	case "client":
-		StartClient(fmt.Sprintf("localhost:%d",config.Port))
+		StartClient(fmt.Sprintf("localhost:%d",config.Port), config.Key)
 	default:
 		fmt.Println("Modo invalido, Utilice 'server' o 'client'")
 		return
