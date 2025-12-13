@@ -21,8 +21,15 @@ func StartServer(address, key string) {
 	}
 	defer conn.Close()
 
-	fmt.Printf("[Servidor iniciado en :%s]", address)
-	fmt.Printf("[Protocolo: Magic=%d, XOR encryption]", MagicNumber)
+	fmt.Println("╔════════════════════════════════════════╗")
+	fmt.Println("║        UDP CHAT SERVER STARTED         ║")
+	fmt.Println("╚════════════════════════════════════════╝")
+	fmt.Printf("  Listening on: %s\n", address)
+	fmt.Println("  Protocol: Binary (Magic=0xABCD)")
+	fmt.Println("  Encryption: XOR Cipher")
+	fmt.Println("  Waiting for clients...")
+	fmt.Println("\nEscribe tus mensajes abajo (o 'exit' para salir)")
+	fmt.Printf("─────────────────────────────────────────\n")
 
 	var clientAddr net.Addr
 	var mu sync.Mutex
@@ -55,29 +62,37 @@ func StartServer(address, key string) {
 				}
 			}
 
+			// Guardar direccion del cliente
 			mu.Lock()
 			clientAddr = addr
 			mu.Unlock()
+
+			// Mostrar tamaño del paquete
+			fmt.Printf("\n[RECV] %d bytes from %s\n", n, addr)
 
 			// Decodificar paquete binario
 			payload, err := DecodePacket(buffer[:n])
 			if err != nil {
 				fmt.Printf("\nPaquete invalido de %s: %v\n", addr, err)
-				fmt.Print("Servidor: ")
+				fmt.Print("\nYou: ")
 				continue
 			}
 
 			// Descifrar Mensaje
 			decoded := XORCipher(payload, key)
 			message := strings.TrimSpace(string(decoded))
-
-			fmt.Printf("% X\n[Mensaje Codificado: %s]\n", payload)
-			fmt.Printf("\nCliente: %s\n", message)
-			fmt.Print("Servidor: ")
+			fmt.Printf("Them: %s\n", message)
+			fmt.Print("\nYou: ")
 
 			// Respuesta automatica
-			response := XORCipher([]byte("Mensaje Recibido"), key)
+			messageAuto := "Mensaje Recibido"
+			response := XORCipher([]byte(messageAuto), key)
 			packet := EncodePacket(response)
+
+			fmt.Printf("%s", messageAuto)
+			fmt.Printf("\n[SENT] %d bytes to %s", len(packet), addr)
+			fmt.Print("\n\nYou: ")
+
 			_, err = conn.WriteTo(packet, clientAddr)
 			if err != nil {
 				fmt.Println("Error al enviar datos: ", err)
@@ -89,7 +104,7 @@ func StartServer(address, key string) {
 	// Goroutine para leer de consola y enviar mensajes
 	reader := bufio.NewReader(os.Stdin)
 	for {
-		fmt.Print("\nServidor: ")
+		fmt.Print("You: ")
 		text, err := reader.ReadString('\n')
 		if err != nil {
 			fmt.Println("Error al leer el mensaje: ", err)
@@ -125,6 +140,8 @@ func StartServer(address, key string) {
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
 			continue
+		} else {
+			fmt.Printf("[SENT] %d bytes\n\n", len(packet))
 		}
 	}
 
@@ -157,9 +174,14 @@ func StartClient(address, key string) {
 	}
 	defer conn.Close()
 
-	fmt.Printf("[Cliente conectado a %s]", address)
-	fmt.Printf("[Protocolo: Magic=%d, XOR encryption]", MagicNumber)
-	fmt.Println("\nEscribe 'exit or quit' para salir")
+	fmt.Println("╔════════════════════════════════════════╗")
+	fmt.Println("║        UDP CHAT CLIENT STARTED         ║")
+	fmt.Println("╚════════════════════════════════════════╝")
+	fmt.Printf("  Connected to: %s\n", address)
+	fmt.Println("  Protocol: Binary (Magic=0xABCD)")
+	fmt.Println("  Encryption: XOR Cipher")
+	fmt.Println("\nEscribe tus mensajes abajo (o 'exit' para salir)")
+	fmt.Printf("─────────────────────────────────────────\n")
 
 	// Canal para señalar cierre
 	done := make(chan struct{})
@@ -190,26 +212,29 @@ func StartClient(address, key string) {
 				}
 			}
 
+			// Mostrar tamaño del paquete recibido
+			fmt.Printf("\n[RECV] %d bytes\n", n)
+
 			// Decodificar paquete binario
 			payload, err := DecodePacket(buffer[:n])
 			if err != nil {
 				fmt.Printf("\nPaquete Invalido: %v\n", err)
-				fmt.Print("Cliente: ")
+				fmt.Print("\nYou: ")
 				continue
 			}
 
 			// Descifrar el mensaje
 			decoded := XORCipher(payload, key)
 			message := strings.TrimSpace(string(decoded))
-			fmt.Printf("\nServidor: %s\n", message)
-			fmt.Print("Cliente: ")
+			fmt.Printf("Them: %s\n", message)
+			fmt.Print("\nYou: ")
 		}
 	}()
 
 	// Goroutine para enviar mensajes al servidor
 	reader := bufio.NewReader(os.Stdin)
 	for {
-		fmt.Print("Cliente: ")
+		fmt.Print("You: ")
 		text, err := reader.ReadString('\n')
 		if err != nil {
 			fmt.Println("Error al leer el mensaje: ", err)
@@ -235,6 +260,8 @@ func StartClient(address, key string) {
 		_, err = conn.Write(packet)
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
+		} else {
+			fmt.Printf("[SENT] %d bytes\n", len(packet))
 		}
 	}
 
