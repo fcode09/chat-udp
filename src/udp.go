@@ -22,6 +22,7 @@ func StartServer(address, key string) {
 	defer conn.Close()
 
 	fmt.Printf("[Servidor iniciado en :%s]", address)
+	fmt.Printf("[Protocolo: Magic=%d, XOR encryption]", MagicNumber)
 
 	var clientAddr net.Addr
 	var mu sync.Mutex
@@ -33,7 +34,7 @@ func StartServer(address, key string) {
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-sigChan
-		fmt.Println("[Servidor cerrado]")
+		fmt.Println("\n\n[Cerrando el Servidor...]")
 		close(done)
 		conn.Close()
 		os.Exit(0)
@@ -58,17 +59,26 @@ func StartServer(address, key string) {
 			clientAddr = addr
 			mu.Unlock()
 
-			// Descifrar el mensaje
-			fmt.Printf("\nMensaje cifrado: %s", buffer[:n])
-			decoded := XORCipher(buffer[:n], key)
+			// Decodificar paquete binario
+			payload, err := DecodePacket(buffer[:n])
+			if err != nil {
+				fmt.Printf("\nPaquete invalido de %s: %v\n", addr, err)
+				fmt.Print("Servidor: ")
+				continue
+			}
+
+			// Descifrar Mensaje
+			decoded := XORCipher(payload, key)
 			message := strings.TrimSpace(string(decoded))
-			fmt.Printf("\nCliente: %s", message)
+
+			fmt.Printf("% X\n[Mensaje Codificado: %s]\n", payload)
+			fmt.Printf("\nCliente: %s\n", message)
 			fmt.Print("Servidor: ")
 
-			// Respuesta automatica 
+			// Respuesta automatica
 			response := XORCipher([]byte("Mensaje Recibido"), key)
-			fmt.Printf("\nMensaje cifrado: %s", response)
-			_, err = conn.WriteTo(response, clientAddr)
+			packet := EncodePacket(response)
+			_, err = conn.WriteTo(packet, clientAddr)
 			if err != nil {
 				fmt.Println("Error al enviar datos: ", err)
 				continue
@@ -107,10 +117,11 @@ func StartServer(address, key string) {
 			continue
 		}
 
-		// Cifrar el mensaje
+		// Cifrar y empaquetar el mensaje
 		encrypted := XORCipher([]byte(text), key)
-		fmt.Printf("\nMensaje cifrado: %s", encrypted)
-		_, err = conn.WriteTo(encrypted, addr)
+		packet := EncodePacket(encrypted)
+
+		_, err = conn.WriteTo(packet, addr)
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
 			continue
@@ -137,7 +148,7 @@ func StartServer(address, key string) {
 	}*/
 }
 
-func StartClient(address, key string){
+func StartClient(address, key string) {
 	// Conectarse al servidor UDP
 	conn, err := net.Dial("udp", address)
 	if err != nil {
@@ -147,6 +158,7 @@ func StartClient(address, key string){
 	defer conn.Close()
 
 	fmt.Printf("[Cliente conectado a %s]", address)
+	fmt.Printf("[Protocolo: Magic=%d, XOR encryption]", MagicNumber)
 	fmt.Println("\nEscribe 'exit or quit' para salir")
 
 	// Canal para señalar cierre
@@ -178,9 +190,16 @@ func StartClient(address, key string){
 				}
 			}
 
+			// Decodificar paquete binario
+			payload, err := DecodePacket(buffer[:n])
+			if err != nil {
+				fmt.Printf("\nPaquete Invalido: %v\n", err)
+				fmt.Print("Cliente: ")
+				continue
+			}
+
 			// Descifrar el mensaje
-			fmt.Printf("\nMensaje cifrado: %s", buffer[:n])
-			decoded := XORCipher(buffer[:n], key)
+			decoded := XORCipher(payload, key)
 			message := strings.TrimSpace(string(decoded))
 			fmt.Printf("\nServidor: %s\n", message)
 			fmt.Print("Cliente: ")
@@ -209,42 +228,40 @@ func StartClient(address, key string){
 			continue
 		}
 
-		// Cifrar el mensaje
+		// Cifrar y empaquetar el mensaje
 		encrypted := XORCipher([]byte(text), key)
-		fmt.Printf("\nMensaje cifrado: %s", encrypted)
-		_, err = conn.Write(encrypted)
+		packet := EncodePacket(encrypted)
+
+		_, err = conn.Write(packet)
 		if err != nil {
 			fmt.Println("Error al enviar el mensaje: ", err)
-			continue
 		}
 	}
 
-	
 	/*
-	reader := bufio.NewReader(os.Stdin)
-	for {
-		fmt.Print("Cliente: ")
-		text, err := reader.ReadString('\n')
-		if err != nil {
-			fmt.Println("Error al leer el mensaje: ", err)
-			continue
-		}
+		reader := bufio.NewReader(os.Stdin)
+		for {
+			fmt.Print("Cliente: ")
+			text, err := reader.ReadString('\n')
+			if err != nil {
+				fmt.Println("Error al leer el mensaje: ", err)
+				continue
+			}
 
-		_, err = conn.Write([]byte(text))
-		if err != nil {
-			fmt.Println("Error al enviar el mensaje: ", err)
-			continue
-		}
+			_, err = conn.Write([]byte(text))
+			if err != nil {
+				fmt.Println("Error al enviar el mensaje: ", err)
+				continue
+			}
 
-		// Recepcion de respuesta del servidor
-		buffer := make([]byte, BufferSize)
-		n, err := conn.Read(buffer)
-		if err != nil {
-			fmt.Println("Error al recibir el mensaje: ", err)
-			continue
-		}
+			// Recepcion de respuesta del servidor
+			buffer := make([]byte, BufferSize)
+			n, err := conn.Read(buffer)
+			if err != nil {
+				fmt.Println("Error al recibir el mensaje: ", err)
+				continue
+			}
 
-		fmt.Println("Server: ", string(buffer[:n]))
-	}*/
+			fmt.Println("Server: ", string(buffer[:n]))
+		}*/
 }
-
